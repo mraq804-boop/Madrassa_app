@@ -92,5 +92,41 @@ void main() {
       final docAfterUpdate = await fake.collection('courses').doc(id).get();
       expect(docAfterUpdate.data()!['title'], 'new title');
     });
+
+    test('deleteCourse cascades to its registrations', () async {
+      final cRef = await fake.collection('courses').add({
+        'title': 't',
+        'description': 'd',
+        'posterUrl': null,
+        'startDate': Timestamp.fromDate(DateTime.utc(2026, 6, 1)),
+        'endDate': Timestamp.fromDate(DateTime.utc(2026, 6, 30)),
+        'assignedMosqueIds': ['m1'],
+      });
+      await fake.collection('course_registrations').add({
+        'courseId': cRef.id, 'mosqueId': 'm1', 'name': 'A',
+        'registeredBy': 'u', 'registeredAt': Timestamp.now(),
+      });
+      await fake.collection('course_registrations').add({
+        'courseId': cRef.id, 'mosqueId': 'm1', 'name': 'B',
+        'registeredBy': 'u', 'registeredAt': Timestamp.now(),
+      });
+      await fake.collection('course_registrations').add({
+        'courseId': cRef.id, 'mosqueId': 'm2', 'name': 'C',
+        'registeredBy': 'u', 'registeredAt': Timestamp.now(),
+      });
+      await fake.collection('course_registrations').add({
+        'courseId': 'other-course', 'mosqueId': 'm1', 'name': 'D',
+        'registeredBy': 'u', 'registeredAt': Timestamp.now(),
+      });
+
+      await service.deleteCourse(cRef.id);
+
+      final courseDoc = await fake.collection('courses').doc(cRef.id).get();
+      expect(courseDoc.exists, isFalse);
+
+      final remaining = await fake.collection('course_registrations').get();
+      expect(remaining.docs.length, 1);
+      expect(remaining.docs.first.data()['name'], 'D');
+    });
   });
 }

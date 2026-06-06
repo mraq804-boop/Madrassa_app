@@ -492,6 +492,27 @@ class FirebaseService {
     await _firestore.collection('courses').doc(id).update(data);
   }
 
+  /// Deletes the course and all its `course_registrations` in batches.
+  /// Poster image cleanup is the caller's responsibility (storage layer).
+  Future<void> deleteCourse(String id) async {
+    const chunk = 500;
+    while (true) {
+      final regs = await _firestore
+          .collection('course_registrations')
+          .where('courseId', isEqualTo: id)
+          .limit(chunk)
+          .get();
+      if (regs.docs.isEmpty) break;
+      final batch = _firestore.batch();
+      for (final d in regs.docs) {
+        batch.delete(d.reference);
+      }
+      await batch.commit();
+      if (regs.docs.length < chunk) break;
+    }
+    await _firestore.collection('courses').doc(id).delete();
+  }
+
   Course _courseFromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     return Course.fromMap(doc.id, data);
