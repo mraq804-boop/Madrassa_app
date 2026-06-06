@@ -84,6 +84,23 @@ class FirebaseStorageService {
     }
   }
 
+  // Upload course poster
+  Future<String?> uploadCoursePoster(File imageFile, String courseId) async {
+    try {
+      final String fileName = '$courseId.jpg';
+      final Reference ref = _storage.ref().child('course_posters/$fileName');
+
+      final UploadTask uploadTask = ref.putFile(imageFile);
+      final TaskSnapshot snapshot = await uploadTask;
+      final String downloadUrl = await snapshot.ref.getDownloadURL();
+
+      return downloadUrl;
+    } catch (e) {
+      print('Error uploading course poster: $e');
+      return null;
+    }
+  }
+
   // Upload document (PDF, etc.)
   Future<String?> uploadDocument(File documentFile, String folder, String fileName) async {
     try {
