@@ -1,11 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/mosque.dart';
 import '../models/faculty.dart';
 import '../models/student.dart';
 import '../models/department.dart';
+import '../models/course.dart';
 
 class FirebaseService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore;
+
+  FirebaseService() : _firestore = FirebaseFirestore.instance;
+
+  /// Test-only: inject a fake Firestore.
+  @visibleForTesting
+  FirebaseService.forTesting(FirebaseFirestore firestore)
+      : _firestore = firestore;
 
   // Mosque/Madrassa Operations
   Future<List<Mosque>> getMosques() async {
@@ -439,5 +448,52 @@ class FirebaseService {
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
+  }
+
+  // -------------------------------------------------------------------------
+  // Course Operations
+  // -------------------------------------------------------------------------
+  Future<List<Course>> getCourses({String? mosqueId}) async {
+    try {
+      Query query = _firestore.collection('courses');
+      if (mosqueId != null) {
+        query = query.where('assignedMosqueIds', arrayContains: mosqueId);
+      }
+      final snap = await query.get();
+      return snap.docs.map(_courseFromFirestore).toList();
+    } catch (e) {
+      print('Error getting courses: $e');
+      return [];
+    }
+  }
+
+  Future<Course?> getCourseById(String id) async {
+    try {
+      final doc = await _firestore.collection('courses').doc(id).get();
+      if (!doc.exists) return null;
+      return _courseFromFirestore(doc);
+    } catch (e) {
+      print('Error getting course: $e');
+      return null;
+    }
+  }
+
+  Future<String> addCourse(Course course) async {
+    final data = course.toMap();
+    data['createdAt'] = FieldValue.serverTimestamp();
+    data['updatedAt'] = FieldValue.serverTimestamp();
+    final ref = await _firestore.collection('courses').add(data);
+    return ref.id;
+  }
+
+  Future<void> updateCourse(String id, Course course) async {
+    final data = course.toMap();
+    data['updatedAt'] = FieldValue.serverTimestamp();
+    await _firestore.collection('courses').doc(id).update(data);
+  }
+
+  Course _courseFromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Course.fromMap(doc.id, data);
   }
 }
