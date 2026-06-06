@@ -5,6 +5,7 @@ import '../models/faculty.dart';
 import '../models/student.dart';
 import '../models/department.dart';
 import '../models/course.dart';
+import '../models/course_registration.dart';
 
 class FirebaseService {
   final FirebaseFirestore _firestore;
@@ -517,4 +518,85 @@ class FirebaseService {
     final data = doc.data() as Map<String, dynamic>;
     return Course.fromMap(doc.id, data);
   }
+
+  // -------------------------------------------------------------------------
+  // Registration Operations
+  // -------------------------------------------------------------------------
+  Future<List<CourseRegistration>> getRegistrations({
+    String? courseId,
+    String? mosqueId,
+  }) async {
+    try {
+      Query query = _firestore.collection('course_registrations');
+      if (courseId != null) {
+        query = query.where('courseId', isEqualTo: courseId);
+      }
+      if (mosqueId != null) {
+        query = query.where('mosqueId', isEqualTo: mosqueId);
+      }
+      final snap = await query.get();
+      return snap.docs.map(_registrationFromFirestore).toList();
+    } catch (e) {
+      print('Error getting registrations: $e');
+      return [];
+    }
+  }
+
+  Future<int> getRegistrationCount({
+    required String courseId,
+    String? mosqueId,
+  }) async {
+    try {
+      Query query = _firestore
+          .collection('course_registrations')
+          .where('courseId', isEqualTo: courseId);
+      if (mosqueId != null) {
+        query = query.where('mosqueId', isEqualTo: mosqueId);
+      }
+      final agg = await query.count().get();
+      return agg.count ?? 0;
+    } catch (e) {
+      print('Error counting registrations: $e');
+      return 0;
+    }
+  }
+
+  /// Throws [DuplicateRegistrationException] if a registration already exists
+  /// for the same (courseId, studentId) pair. Ad-hoc (no studentId)
+  /// registrations are not deduped.
+  Future<String> addRegistration(CourseRegistration reg) async {
+    if (reg.studentId != null && reg.studentId!.isNotEmpty) {
+      final existing = await _firestore
+          .collection('course_registrations')
+          .where('courseId', isEqualTo: reg.courseId)
+          .where('studentId', isEqualTo: reg.studentId)
+          .limit(1)
+          .get();
+      if (existing.docs.isNotEmpty) {
+        throw DuplicateRegistrationException(
+          'Student ${reg.studentId} is already registered for course ${reg.courseId}',
+        );
+      }
+    }
+    final ref = await _firestore
+        .collection('course_registrations')
+        .add(reg.toMap());
+    return ref.id;
+  }
+
+  Future<void> deleteRegistration(String id) async {
+    await _firestore.collection('course_registrations').doc(id).delete();
+  }
+
+  CourseRegistration _registrationFromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return CourseRegistration.fromMap(doc.id, data);
+  }
+}
+
+class DuplicateRegistrationException implements Exception {
+  final String message;
+  DuplicateRegistrationException(this.message);
+  @override
+  String toString() => 'DuplicateRegistrationException: $message';
 }
