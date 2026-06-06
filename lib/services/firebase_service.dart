@@ -1,0 +1,443 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/mosque.dart';
+import '../models/faculty.dart';
+import '../models/student.dart';
+import '../models/department.dart';
+
+class FirebaseService {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  // Mosque/Madrassa Operations
+  Future<List<Mosque>> getMosques() async {
+    try {
+      final snapshot = await _firestore.collection('mosques').get();
+      return snapshot.docs.map((doc) => _mosqueFromFirestore(doc)).toList();
+    } catch (e) {
+      print('Error getting mosques: $e');
+      return [];
+    }
+  }
+
+  Future<Mosque?> getMosqueById(String id) async {
+    try {
+      final doc = await _firestore.collection('mosques').doc(id).get();
+      if (doc.exists) {
+        return _mosqueFromFirestore(doc);
+      }
+      return null;
+    } catch (e) {
+      print('Error getting mosque: $e');
+      return null;
+    }
+  }
+
+  Future<String> addMosque(Mosque mosque) async {
+    try {
+      final docRef = await _firestore.collection('mosques').add(_mosqueToFirestore(mosque));
+      return docRef.id;
+    } catch (e) {
+      print('Error adding mosque: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> updateMosque(String id, Mosque mosque) async {
+    try {
+      final data = _mosqueToFirestore(mosque);
+      // Remove createdAt on update to preserve original creation time
+      data.remove('createdAt');
+      await _firestore.collection('mosques').doc(id).update(data);
+    } catch (e) {
+      print('Error updating mosque: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> deleteMosque(String id) async {
+    try {
+      await _firestore.collection('mosques').doc(id).delete();
+    } catch (e) {
+      print('Error deleting mosque: $e');
+      rethrow;
+    }
+  }
+
+  // Department Operations (dynamic departments; 5 defaults shown in UI)
+  /// Returns 5 default departments + all from Firestore (for dropdowns everywhere).
+  Future<List<Department>> getAllDepartments() async {
+    final dynamicList = await getDepartments();
+    return [...Department.defaultDepartments, ...dynamicList];
+  }
+
+  Future<List<Department>> getDepartments() async {
+    try {
+      final snapshot = await _firestore.collection('departments').get();
+      final list = snapshot.docs
+          .map((doc) => Department.fromMap(doc.id, doc.data()))
+          .toList();
+      list.sort((a, b) => a.nameEn.compareTo(b.nameEn));
+      return list;
+    } catch (e) {
+      print('Error getting departments: $e');
+      return [];
+    }
+  }
+
+  Future<String> addDepartment(Department department) async {
+    try {
+      final docRef = await _firestore.collection('departments').add(department.toMap());
+      return docRef.id;
+    } catch (e) {
+      print('Error adding department: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> updateDepartment(String id, Department department) async {
+    try {
+      await _firestore.collection('departments').doc(id).update(department.toMap());
+    } catch (e) {
+      print('Error updating department: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> deleteDepartment(String id) async {
+    try {
+      await _firestore.collection('departments').doc(id).delete();
+    } catch (e) {
+      print('Error deleting department: $e');
+      rethrow;
+    }
+  }
+
+  // Faculty Operations
+  Future<List<Faculty>> getFaculty({String? mosqueId, String? type}) async {
+    try {
+      Query query = _firestore.collection('faculty');
+      
+      if (mosqueId != null) {
+        query = query.where('mosqueId', isEqualTo: mosqueId);
+      }
+      
+      if (type != null) {
+        query = query.where('type', isEqualTo: type);
+      }
+      
+      final snapshot = await query.get();
+      return snapshot.docs.map((doc) => _facultyFromFirestore(doc)).toList();
+    } catch (e) {
+      print('Error getting faculty: $e');
+      return [];
+    }
+  }
+
+  Future<Faculty?> getFacultyById(String id) async {
+    try {
+      final doc = await _firestore.collection('faculty').doc(id).get();
+      if (doc.exists) {
+        return _facultyFromFirestore(doc);
+      }
+      return null;
+    } catch (e) {
+      print('Error getting faculty: $e');
+      return null;
+    }
+  }
+
+  Future<String> addFaculty(Faculty faculty) async {
+    try {
+      final docRef = await _firestore.collection('faculty').add(_facultyToFirestore(faculty));
+      return docRef.id;
+    } catch (e) {
+      print('Error adding faculty: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> updateFaculty(String id, Faculty faculty) async {
+    try {
+      final data = _facultyToFirestore(faculty);
+      // Remove createdAt on update to preserve original creation time
+      data.remove('createdAt');
+      // Clean up legacy singular `department` field on records written before
+      // the multi-department migration. Harmless no-op on records that never had it.
+      data['department'] = FieldValue.delete();
+      await _firestore.collection('faculty').doc(id).update(data);
+    } catch (e) {
+      print('Error updating faculty: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> deleteFaculty(String id) async {
+    try {
+      await _firestore.collection('faculty').doc(id).delete();
+    } catch (e) {
+      print('Error deleting faculty: $e');
+      rethrow;
+    }
+  }
+
+  // Student Operations
+  Future<List<Student>> getStudents({
+    String? mosqueId,
+    String? department,
+    String? classSection,
+    String? gender,
+    bool? isPresent,
+  }) async {
+    try {
+      Query query = _firestore.collection('students');
+      
+      if (mosqueId != null) {
+        query = query.where('mosqueId', isEqualTo: mosqueId);
+      }
+      
+      if (department != null) {
+        query = query.where('department', isEqualTo: department);
+      }
+      
+      if (classSection != null) {
+        query = query.where('classSection', isEqualTo: classSection);
+      }
+      
+      if (gender != null) {
+        query = query.where('gender', isEqualTo: gender);
+      }
+      
+      if (isPresent != null) {
+        query = query.where('isPresent', isEqualTo: isPresent);
+      }
+      
+      final snapshot = await query.get();
+      return snapshot.docs.map((doc) => _studentFromFirestore(doc)).toList();
+    } catch (e) {
+      print('Error getting students: $e');
+      return [];
+    }
+  }
+
+  Future<Student?> getStudentById(String id) async {
+    try {
+      final doc = await _firestore.collection('students').doc(id).get();
+      if (doc.exists) {
+        return _studentFromFirestore(doc);
+      }
+      return null;
+    } catch (e) {
+      print('Error getting student: $e');
+      return null;
+    }
+  }
+
+  Future<String> addStudent(Student student) async {
+    try {
+      final docRef = await _firestore.collection('students').add(_studentToFirestore(student));
+      return docRef.id;
+    } catch (e) {
+      print('Error adding student: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> updateStudent(String id, Student student) async {
+    try {
+      await _firestore.collection('students').doc(id).update(_studentToFirestore(student));
+    } catch (e) {
+      print('Error updating student: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> deleteStudent(String id) async {
+    try {
+      await _firestore.collection('students').doc(id).delete();
+    } catch (e) {
+      print('Error deleting student: $e');
+      rethrow;
+    }
+  }
+
+  // Attendance Operations
+  Future<void> markAttendance(String studentId, bool isPresent) async {
+    try {
+      await _firestore.collection('students').doc(studentId).update({
+        'isPresent': isPresent,
+        'lastAttendanceDate': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      print('Error marking attendance: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> markBulkAttendance(Map<String, bool> attendanceMap) async {
+    try {
+      final batch = _firestore.batch();
+      attendanceMap.forEach((studentId, isPresent) {
+        final docRef = _firestore.collection('students').doc(studentId);
+        batch.update(docRef, {
+          'isPresent': isPresent,
+          'lastAttendanceDate': FieldValue.serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    } catch (e) {
+      print('Error marking bulk attendance: $e');
+      rethrow;
+    }
+  }
+
+  // Helper Methods - Mosque
+  Mosque _mosqueFromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Mosque(
+      id: doc.id,
+      name: data['name'] ?? '',
+      established: data['established'] ?? '',
+      address: data['address'] ?? '',
+      area: data['area'] ?? '',
+      foundingMembers: List<String>.from(data['foundingMembers'] ?? []),
+      departments: List<String>.from(data['departments'] ?? []),
+      imageUrl: data['imageUrl'],
+    );
+  }
+
+  Map<String, dynamic> _mosqueToFirestore(Mosque mosque) {
+    return {
+      'name': mosque.name,
+      'established': mosque.established,
+      'address': mosque.address,
+      'area': mosque.area,
+      'foundingMembers': mosque.foundingMembers,
+      'departments': mosque.departments,
+      'imageUrl': mosque.imageUrl,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  // Helper Methods - Faculty
+  Faculty _facultyFromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    final List<String> departments;
+    if (data['departments'] is List) {
+      departments = (data['departments'] as List).whereType<String>().toList();
+    } else if (data['department'] is String && (data['department'] as String).isNotEmpty) {
+      // Legacy single-string field — wrap into a list for backwards compatibility.
+      departments = [data['department'] as String];
+    } else {
+      departments = [];
+    }
+    return Faculty(
+      id: doc.id,
+      name: data['name'] ?? '',
+      fatherName: data['fatherName'] ?? '',
+      idCardNumber: data['idCardNumber'] ?? '',
+      departments: departments,
+      grade: data['grade'] ?? '',
+      type: data['type'] ?? 'teaching',
+      responsibility: data['responsibility'],
+      profileImageUrl: data['profileImageUrl'],
+      dateOfBirth: data['dateOfBirth'] != null
+          ? (data['dateOfBirth'] as Timestamp).toDate()
+          : null,
+      nationality: data['nationality'],
+      gender: data['gender'],
+      domicile: data['domicile'],
+      maritalStatus: data['maritalStatus'],
+      permanentAddress: data['permanentAddress'],
+      mobileNumber: data['mobileNumber'],
+      whatsappNumber: data['whatsappNumber'],
+      mosqueId: data['mosqueId'],
+    );
+  }
+
+  Map<String, dynamic> _facultyToFirestore(Faculty faculty) {
+    return {
+      'name': faculty.name,
+      'fatherName': faculty.fatherName,
+      'idCardNumber': faculty.idCardNumber,
+      'departments': faculty.departments,
+      'grade': faculty.grade,
+      'type': faculty.type,
+      'responsibility': faculty.responsibility,
+      'profileImageUrl': faculty.profileImageUrl,
+      'dateOfBirth': faculty.dateOfBirth != null
+          ? Timestamp.fromDate(faculty.dateOfBirth!)
+          : null,
+      'nationality': faculty.nationality,
+      'gender': faculty.gender,
+      'domicile': faculty.domicile,
+      'maritalStatus': faculty.maritalStatus,
+      'permanentAddress': faculty.permanentAddress,
+      'mobileNumber': faculty.mobileNumber,
+      'whatsappNumber': faculty.whatsappNumber,
+      'mosqueId': faculty.mosqueId,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  // Helper Methods - Student
+  Student _studentFromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Student(
+      id: doc.id,
+      name: data['name'] ?? '',
+      fatherName: data['fatherName'] ?? '',
+      admissionNumber: data['admissionNumber'] ?? '',
+      admissionDate: (data['admissionDate'] as Timestamp).toDate(),
+      department: data['department'] ?? '',
+      classSection: data['classSection'] ?? '',
+      dateOfBirth: data['dateOfBirth'] != null
+          ? (data['dateOfBirth'] as Timestamp).toDate()
+          : null,
+      bFormNumber: data['bFormNumber'],
+      contactNumber: data['contactNumber'],
+      whatsappNumber: data['whatsappNumber'],
+      address: data['address'],
+      distanceFromInstitution: data['distanceFromInstitution'],
+      gender: data['gender'],
+      halqa: data['halqa'],
+      isPresent: data['isPresent'] ?? true,
+      parentInfo: data['parentInfo'] != null
+          ? Map<String, dynamic>.from(data['parentInfo'])
+          : null,
+      educationalInfo: data['educationalInfo'] != null
+          ? Map<String, dynamic>.from(data['educationalInfo'])
+          : null,
+      status: data['status'] ?? 'active',
+      mosqueId: data['mosqueId'],
+    );
+  }
+
+  Map<String, dynamic> _studentToFirestore(Student student) {
+    return {
+      'name': student.name,
+      'fatherName': student.fatherName,
+      'admissionNumber': student.admissionNumber,
+      'admissionDate': Timestamp.fromDate(student.admissionDate),
+      'department': student.department,
+      'classSection': student.classSection,
+      'dateOfBirth': student.dateOfBirth != null
+          ? Timestamp.fromDate(student.dateOfBirth!)
+          : null,
+      'bFormNumber': student.bFormNumber,
+      'contactNumber': student.contactNumber,
+      'whatsappNumber': student.whatsappNumber,
+      'address': student.address,
+      'distanceFromInstitution': student.distanceFromInstitution,
+      'gender': student.gender,
+      'halqa': student.halqa,
+      'isPresent': student.isPresent,
+      'parentInfo': student.parentInfo,
+      'educationalInfo': student.educationalInfo,
+      'status': student.status,
+      'mosqueId': student.mosqueId,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+}
