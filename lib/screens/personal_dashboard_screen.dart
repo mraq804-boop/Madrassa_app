@@ -8,6 +8,8 @@ import 'faculty_list_screen.dart';
 import 'students_list_screen.dart';
 import 'add_faculty_screen.dart';
 import 'student_registration_screen.dart';
+import 'courses_list_screen.dart';
+import '../widgets/assigned_courses_strip.dart';
 
 class PersonalDashboardScreen extends StatefulWidget {
   const PersonalDashboardScreen({super.key});
@@ -80,6 +82,22 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
                   children: [
                     // Notice/Message Banner
                     _buildNoticeBanner(context),
+                    if (_currentUser?.mosqueId != null) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                        child: Text(
+                          'Active Short Courses',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      AssignedCoursesStrip(
+                        mosqueId: _currentUser!.mosqueId,
+                      ),
+                    ],
                     // Quick Stats
                     Padding(
                       padding: const EdgeInsets.all(16),
@@ -177,6 +195,16 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
                                 if (result == true) {
                                   _loadData();
                                 }
+                              }),
+                              _buildActionCard(
+                                  'Short Courses', Icons.school_outlined, () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const CoursesListScreen(),
+                                  ),
+                                );
                               }),
                             ],
                           ),

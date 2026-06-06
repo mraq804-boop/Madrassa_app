@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
+import '../widgets/assigned_courses_strip.dart';
+import 'courses_list_screen.dart';
 
 class CentralDashboardScreen extends StatelessWidget {
   const CentralDashboardScreen({super.key});
@@ -28,6 +30,19 @@ class CentralDashboardScreen extends StatelessWidget {
           children: [
             // Messages/Vision/Mission in short form
             _buildShortMessages(context),
+            // Active short courses (admin view: all, with total counts)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text(
+                'Active Short Courses (all madrassas)',
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            const AssignedCoursesStrip(mosqueId: null),
             // Collective Links
             Padding(
               padding: const EdgeInsets.all(16),
@@ -70,6 +85,17 @@ class CentralDashboardScreen extends StatelessWidget {
                     'View students with various filters',
                     Icons.person,
                     () => Navigator.pop(context, 4),
+                  ),
+                  _buildCollectiveLink(
+                    context,
+                    'Short Courses',
+                    'Manage courses & view all registrations',
+                    Icons.school_outlined,
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CoursesListScreen(),
+                      ),
+                    ),
                   ),
                 ],
               ),
