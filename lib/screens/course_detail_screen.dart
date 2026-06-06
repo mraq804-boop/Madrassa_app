@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../models/course.dart';
+import '../models/course_registration.dart';
+import '../models/mosque.dart';
+import '../models/user_model.dart';
+import '../services/auth_service.dart';
+import '../services/firebase_service.dart';
+import '../utils/app_colors.dart';
+import 'add_edit_course_screen.dart';
+import 'course_registration_screen.dart';
+
+class CourseDetailScreen extends StatefulWidget {
+  final String courseId;
+  const CourseDetailScreen({super.key, required this.courseId});
+
+  @override
+  State<CourseDetailScreen> createState() => _CourseDetailScreenState();
+}
+
+class _CourseDetailScreenState extends State<CourseDetailScreen> {
+  final _service = FirebaseService();
+  final _auth = AuthService();
+  UserModel? _user;
+  Course? _course;
+  List<CourseRegistration> _regs = const [];
+  List<Mosque> _mosques = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final user = await _auth.getCurrentUserModel();
+    final isAdmin = user?.isAdmin ?? false;
+    final course = await _service.getCourseById(widget.courseId);
+    final regs = await _service.getRegistrations(
+      courseId: widget.courseId,
+      mosqueId: isAdmin ? null : user?.mosqueId,
+    );
+    final mosques = isAdmin ? await _service.getMosques() : const <Mosque>[];
+    if (!mounted) return;
+    setState(() {
+      _user = user;
+      _course = course;
+      _regs = regs;
+      _mosques = mosques;
+      _loading = false;
+    });
+  }
+
+  Future<void> _deleteRegistration(CourseRegistration r) async {
+    final isAdmin = _user?.isAdmin ?? false;
+    final ownsIt = r.mosqueId == _user?.mosqueId;
+    if (!isAdmin && !ownsIt) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove registration?'),
+        content: Text('Remove ${r.name} from this course?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _service.deleteRegistration(r.id);
+    _load();
+  }
+
+  Future<void> _deleteCourse() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this course?'),
+        content: const Text(
+            'This deletes the course and all its registrations. Cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _service.deleteCourse(widget.courseId);
+    if (!mounted) return;
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _editCourse() async {
+    if (_course == null) return;
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+          builder: (_) => AddEditCourseScreen(existing: _course)),
+    );
+    if (updated == true) _load();
+  }
+
+  Future<void> _openRegistration() async {
+    if (_course == null) return;
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+          builder: (_) => CourseRegistrationScreen(course: _course!)),
+    );
+    if (added == true) _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final course = _course;
+    if (course == null) {
+      return Scaffold(
+        appBar: AppBar(
+          backgroundColor: AppColors.primaryGreen,
+          foregroundColor: Colors.white,
+        ),
+        body: const Center(child: Text('Course not found')),
+      );
+    }
+    final isAdmin = _user?.isAdmin ?? false;
+    final status = course.statusAt(DateTime.now());
+    final df = DateFormat.yMMMd();
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: AppColors.primaryGreen,
+        foregroundColor: Colors.white,
+        title: Text(course.title),
+        actions: isAdmin
+            ? [
+                IconButton(
+                    icon: const Icon(Icons.edit), onPressed: _editCourse),
+                IconButton(
+                    icon: const Icon(Icons.delete), onPressed: _deleteCourse),
+              ]
+            : null,
+      ),
+      floatingActionButton: (!isAdmin && status != CourseStatus.ended)
+          ? FloatingActionButton.extended(
+              backgroundColor: AppColors.primaryGreen,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.person_add),
+              label: const Text('Register'),
+              onPressed: _openRegistration,
+            )
+          : null,
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          children: [
+            if (course.posterUrl != null)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.network(
+                  course.posterUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: Colors.grey.shade200,
+                    child: const Icon(Icons.broken_image, size: 48),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(course.title,
+                      style: Theme.of(context).textTheme.headlineSmall),
+                  const SizedBox(height: 4),
+                  Text(
+                      '${df.format(course.startDate)} – ${df.format(course.endDate)} · ${status.name.toUpperCase()}',
+                      style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: 12),
+                  Text(course.description),
+                  const SizedBox(height: 16),
+                  Text('Registrations: ${_regs.length}',
+                      style: Theme.of(context).textTheme.titleMedium),
+                ],
+              ),
+            ),
+            const Divider(),
+            if (isAdmin)
+              ..._buildAdminGrouped(course)
+            else
+              ..._buildMadrassaFlat(),
+            const SizedBox(height: 80),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildAdminGrouped(Course course) {
+    final byMosque = <String, List<CourseRegistration>>{};
+    for (final r in _regs) {
+      byMosque.putIfAbsent(r.mosqueId, () => []).add(r);
+    }
+    if (byMosque.isEmpty) {
+      return [
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('No registrations yet.'),
+        )
+      ];
+    }
+    return byMosque.entries.map((entry) {
+      final mosque = _mosques.firstWhere(
+        (m) => m.id == entry.key,
+        orElse: () => Mosque(
+          id: entry.key,
+          name: '(unknown)',
+          established: '',
+          address: '',
+          area: '',
+          foundingMembers: const [],
+          departments: const [],
+        ),
+      );
+      final isUnassigned = !course.assignedMosqueIds.contains(entry.key);
+      return ExpansionTile(
+        title: Row(children: [
+          Expanded(child: Text(mosque.name)),
+          if (isUnassigned)
+            const Padding(
+              padding: EdgeInsets.only(left: 4),
+              child: Chip(
+                  label: Text('unassigned'),
+                  visualDensity: VisualDensity.compact),
+            ),
+          const SizedBox(width: 8),
+          Text('${entry.value.length}'),
+        ]),
+        children: entry.value.map((r) => _registrantTile(r)).toList(),
+      );
+    }).toList();
+  }
+
+  List<Widget> _buildMadrassaFlat() {
+    if (_regs.isEmpty) {
+      return [
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('No registrations yet. Tap Register to add one.'),
+        )
+      ];
+    }
+    return _regs.map(_registrantTile).toList();
+  }
+
+  Widget _registrantTile(CourseRegistration r) {
+    final isAdmin = _user?.isAdmin ?? false;
+    final ownsIt = r.mosqueId == _user?.mosqueId;
+    return ListTile(
+      title: Text(r.name + (r.isExistingStudent ? '' : ' (ad-hoc)')),
+      subtitle: Text([
+        if (r.fatherName != null) 'Father: ${r.fatherName}',
+        if (r.contactNumber != null) 'Contact: ${r.contactNumber}',
+      ].join(' · ')),
+      trailing: (isAdmin || ownsIt)
+          ? IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deleteRegistration(r),
+            )
+          : null,
+    );
+  }
+}
