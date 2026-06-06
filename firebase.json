@@ -1,1 +1,26 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"madrassa-app-ee8f5","appId":"1:421069457060:android:090fe92162560daf2f0831","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"madrassa-app-ee8f5","configurations":{"android":"1:421069457060:android:090fe92162560daf2f0831","ios":"1:421069457060:ios:d094a265b4f27baf2f0831","web":"1:421069457060:web:04cc653ad4e64c932f0831"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "madrassa-app-ee8f5",
+          "appId": "1:421069457060:android:090fe92162560daf2f0831",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "madrassa-app-ee8f5",
+          "configurations": {
+            "android": "1:421069457060:android:090fe92162560daf2f0831",
+            "ios": "1:421069457060:ios:d094a265b4f27baf2f0831",
+            "web": "1:421069457060:web:04cc653ad4e64c932f0831"
+          }
+        }
+      }
+    }
+  }
+}

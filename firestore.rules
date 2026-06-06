@@ -1,0 +1,42 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function _userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return isSignedIn() && _userDoc().role == 'admin';
+    }
+    function myMosqueId() {
+      return _userDoc().mosqueId;
+    }
+
+    match /courses/{courseId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && myMosqueId() in resource.data.assignedMosqueIds);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /course_registrations/{regId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.mosqueId == myMosqueId());
+      allow create: if isAdmin()
+        || (isSignedIn() && request.resource.data.mosqueId == myMosqueId());
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.mosqueId == myMosqueId());
+      allow update: if false;
+    }
+
+    // Existing collections: auth-only baseline (preserves current behavior).
+    match /mosques/{doc=**}        { allow read, write: if isSignedIn(); }
+    match /students/{doc=**}       { allow read, write: if isSignedIn(); }
+    match /faculty/{doc=**}        { allow read, write: if isSignedIn(); }
+    match /departments/{doc=**}    { allow read, write: if isSignedIn(); }
+    match /users/{doc=**}          { allow read, write: if isSignedIn(); }
+  }
+}
