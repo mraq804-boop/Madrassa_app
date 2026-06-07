@@ -84,19 +84,34 @@ class FirebaseStorageService {
     }
   }
 
-  // Upload course poster
-  Future<String?> uploadCoursePoster(File imageFile, String courseId) async {
+  // Upload course poster (web-safe: uses XFile + putData so it works on web
+  // and mobile alike, unlike the File-based uploads above).
+  Future<String?> uploadCoursePoster(XFile xfile, String courseId) async {
     try {
       final String fileName = '$courseId.jpg';
       final Reference ref = _storage.ref().child('course_posters/$fileName');
-
-      final UploadTask uploadTask = ref.putFile(imageFile);
+      final bytes = await xfile.readAsBytes();
+      final UploadTask uploadTask = ref.putData(
+        bytes,
+        SettableMetadata(contentType: 'image/jpeg'),
+      );
       final TaskSnapshot snapshot = await uploadTask;
-      final String downloadUrl = await snapshot.ref.getDownloadURL();
-
-      return downloadUrl;
+      return await snapshot.ref.getDownloadURL();
     } catch (e) {
       print('Error uploading course poster: $e');
+      return null;
+    }
+  }
+
+  /// Pick an image from the gallery and return as an XFile (works on web too).
+  Future<XFile?> pickXFileFromGallery() async {
+    try {
+      return await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+    } catch (e) {
+      print('Error picking image (XFile): $e');
       return null;
     }
   }

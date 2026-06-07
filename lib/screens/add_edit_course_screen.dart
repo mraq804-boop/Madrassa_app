@@ -1,10 +1,8 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/course.dart';
 import '../models/mosque.dart';
 import '../services/firebase_service.dart';
-import '../services/firebase_storage_service.dart';
 import '../utils/app_colors.dart';
 
 class AddEditCourseScreen extends StatefulWidget {
@@ -18,15 +16,12 @@ class AddEditCourseScreen extends StatefulWidget {
 class _AddEditCourseScreenState extends State<AddEditCourseScreen> {
   final _formKey = GlobalKey<FormState>();
   final _service = FirebaseService();
-  final _storage = FirebaseStorageService();
   final _titleCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   DateTime? _start;
   DateTime? _end;
   List<Mosque> _mosques = const [];
   final Set<String> _selectedMosqueIds = {};
-  String? _posterUrl;
-  File? _pendingPoster;
   bool _saving = false;
   bool _loading = true;
 
@@ -40,7 +35,6 @@ class _AddEditCourseScreenState extends State<AddEditCourseScreen> {
       _start = e.startDate;
       _end = e.endDate;
       _selectedMosqueIds.addAll(e.assignedMosqueIds);
-      _posterUrl = e.posterUrl;
     }
     _loadMosques();
   }
@@ -73,12 +67,6 @@ class _AddEditCourseScreenState extends State<AddEditCourseScreen> {
     });
   }
 
-  Future<void> _pickPoster() async {
-    final file = await _storage.pickImageFromGallery();
-    if (file == null) return;
-    setState(() => _pendingPoster = file);
-  }
-
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_start == null || _end == null) {
@@ -107,35 +95,16 @@ class _AddEditCourseScreenState extends State<AddEditCourseScreen> {
         id: widget.existing?.id ?? '',
         title: _titleCtrl.text.trim(),
         description: _descCtrl.text.trim(),
-        posterUrl: _posterUrl,
+        posterUrl: widget.existing?.posterUrl,
         startDate: _start!,
         endDate: _end!,
         assignedMosqueIds: _selectedMosqueIds.toList(),
       );
 
-      String courseId;
       if (isNew) {
-        courseId = await _service.addCourse(course);
+        await _service.addCourse(course);
       } else {
-        courseId = widget.existing!.id;
-        await _service.updateCourse(courseId, course);
-      }
-
-      if (_pendingPoster != null) {
-        final url =
-            await _storage.uploadCoursePoster(_pendingPoster!, courseId);
-        if (url != null) {
-          await _service.updateCourse(
-            courseId,
-            course.copyWith(posterUrl: url),
-          );
-        } else if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content:
-                    Text('Poster upload failed; saved without poster')),
-          );
-        }
+        await _service.updateCourse(widget.existing!.id, course);
       }
 
       if (!mounted) return;
@@ -206,26 +175,6 @@ class _AddEditCourseScreenState extends State<AddEditCourseScreen> {
                               _end == null ? 'End date' : df.format(_end!)),
                           onPressed: () => _pickDate(start: false),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      const Text('Poster: '),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _pendingPoster != null
-                              ? _pendingPoster!.path.split(RegExp(r'[\\/]')).last
-                              : (_posterUrl ?? 'No poster selected'),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.image),
-                        label: const Text('Pick'),
-                        onPressed: _pickPoster,
                       ),
                     ],
                   ),
