@@ -46,11 +46,28 @@ class _CourseRegistrationScreenState extends State<CourseRegistrationScreen> {
   Future<void> _load() async {
     final user = await _auth.getCurrentUserModel();
     final isAdmin = user?.isAdmin ?? false;
-    final mosques = isAdmin ? await _service.getMosques() : const <Mosque>[];
-    final mosqueId = isAdmin ? null : user?.mosqueId;
-    final students = mosqueId == null
+    final ownMosqueId = isAdmin ? null : user?.mosqueId;
+
+    // Anyone without a known mosqueId (admin or a madrassa user whose account
+    // isn't linked to a mosque) needs the mosque picker. Admin can pick any
+    // mosque; a madrassa-without-mosque is limited to mosques this course is
+    // assigned to.
+    final allMosques = await _service.getMosques();
+    final List<Mosque> mosques;
+    if (isAdmin) {
+      mosques = allMosques;
+    } else if (ownMosqueId == null) {
+      mosques = allMosques
+          .where((m) => widget.course.assignedMosqueIds.contains(m.id))
+          .toList();
+    } else {
+      mosques = const [];
+    }
+
+    final students = ownMosqueId == null
         ? const <Student>[]
-        : await _service.getStudents(mosqueId: mosqueId);
+        : await _service.getStudents(mosqueId: ownMosqueId);
+
     if (!mounted) return;
     setState(() {
       _user = user;
@@ -90,7 +107,8 @@ class _CourseRegistrationScreenState extends State<CourseRegistrationScreen> {
       return;
     }
 
-    final targetMosqueId = isAdmin ? _selectedMosqueId : _user?.mosqueId;
+    final needsPicker = isAdmin || _user?.mosqueId == null;
+    final targetMosqueId = needsPicker ? _selectedMosqueId : _user!.mosqueId;
     if (targetMosqueId == null || targetMosqueId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please pick a madrassa first')),
@@ -148,6 +166,7 @@ class _CourseRegistrationScreenState extends State<CourseRegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = _user?.isAdmin ?? false;
+    final needsPicker = isAdmin || _user?.mosqueId == null;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.primaryGreen,
@@ -161,7 +180,7 @@ class _CourseRegistrationScreenState extends State<CourseRegistrationScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (isAdmin) ...[
+                  if (needsPicker) ...[
                     DropdownButtonFormField<String>(
                       value: _selectedMosqueId,
                       decoration: const InputDecoration(
