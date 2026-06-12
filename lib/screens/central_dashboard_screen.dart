@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
 import '../widgets/assigned_courses_strip.dart';
 import 'courses_list_screen.dart';
+import 'pending_users_screen.dart';
 
 class CentralDashboardScreen extends StatelessWidget {
   const CentralDashboardScreen({super.key});
@@ -94,6 +95,17 @@ class CentralDashboardScreen extends StatelessWidget {
                     () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const CoursesListScreen(),
+                      ),
+                    ),
+                  ),
+                  _buildCollectiveLink(
+                    context,
+                    'Pending Approvals',
+                    'Assign new madrassa users to a mosque',
+                    Icons.person_add_alt_1,
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PendingUsersScreen(),
                       ),
                     ),
                   ),

@@ -22,7 +22,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  UserRole _selectedRole = UserRole.madrassa;
+  // Signup is locked to madrassa role. Admins are minted by another admin via
+  // Firebase Console (Firestore users/{uid}.role = "admin"). This prevents
+  // self-promotion to admin via the public signup form.
+  static const UserRole _selectedRole = UserRole.madrassa;
 
   @override
   void dispose() {
@@ -147,41 +150,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
-                    // Role Selection
-                    DropdownButtonFormField<UserRole>(
-                        value: _selectedRole,
-                        isExpanded: true,
-                        menuMaxHeight: 300,
-                        decoration: InputDecoration(
-                          labelText: 'Role',
-                          floatingLabelBehavior: FloatingLabelBehavior.never,
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        items: [
-                          UserRole.admin,
-                          UserRole.madrassa,
-                        ].map((role) {
-                          return DropdownMenuItem(
-                            value: role,
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: Text(role.displayName),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() {
-                              _selectedRole = value;
-                            });
-                          }
-                        },
-                      ),
                     const SizedBox(height: 16),
                     // Password Field
                     TextFormField(
