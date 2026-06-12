@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
 import '../models/student.dart';
+import '../models/user_model.dart';
+import '../services/auth_service.dart';
 import '../services/firebase_service.dart';
 import 'student_detail_screen.dart';
 import 'student_registration_screen.dart';
@@ -17,8 +19,10 @@ class StudentsListScreen extends StatefulWidget {
 
 class _StudentsListScreenState extends State<StudentsListScreen> {
   final FirebaseService _firebaseService = FirebaseService();
+  final AuthService _authService = AuthService();
   List<Student> _students = [];
   bool _isLoading = true;
+  bool _unlinkedMadrassa = false;
 
   @override
   void initState() {
@@ -32,9 +36,27 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
     });
 
     try {
+      // Safety net: a madrassa user without a linked mosqueId would otherwise
+      // see every student in the system (`getStudents(null)` returns all).
+      // Refuse to query and surface a clear empty state instead.
+      final UserModel? user = await _authService.getCurrentUserModel();
+      final bool blocked = user != null &&
+          user.isMadrassa &&
+          (widget.mosqueId == null || widget.mosqueId!.isEmpty);
+      if (blocked) {
+        if (!mounted) return;
+        setState(() {
+          _students = [];
+          _unlinkedMadrassa = true;
+          _isLoading = false;
+        });
+        return;
+      }
+
       final students = await _firebaseService.getStudents(mosqueId: widget.mosqueId);
       setState(() {
         _students = students;
+        _unlinkedMadrassa = false;
         _isLoading = false;
       });
     } catch (e) {
@@ -102,7 +124,39 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _students.isEmpty
+          : _unlinkedMadrassa
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.link_off,
+                            size: 64, color: AppColors.textSecondary),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Your account isn\'t linked to a madrassa yet',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Ask an admin to assign your account to a madrassa. Until then, students from other madrassas are hidden for privacy.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : _students.isEmpty
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
