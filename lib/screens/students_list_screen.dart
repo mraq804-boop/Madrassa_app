@@ -285,7 +285,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
                     ],
                   ),
                 ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: _unlinkedMadrassa ? null : FloatingActionButton.extended(
         onPressed: () async {
           final result = await Navigator.push(
             context,

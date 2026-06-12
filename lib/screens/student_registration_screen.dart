@@ -259,6 +259,16 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
   }
 
   Future<void> _handleSubmit() async {
+    if (widget.mosqueId == null || widget.mosqueId!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Cannot save: your account isn\'t linked to a madrassa yet. Ask an admin to assign you first.'),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });

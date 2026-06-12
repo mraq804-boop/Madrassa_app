@@ -276,7 +276,7 @@ class _FacultyListScreenState extends State<FacultyListScreen>
                       ),
                     ],
                   ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: _unlinkedMadrassa ? null : FloatingActionButton.extended(
           onPressed: () async {
             final initialType = _tabController.index == 0 ? 'teaching' : 'non-teaching';
             final result = await Navigator.push(

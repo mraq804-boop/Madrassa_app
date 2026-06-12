@@ -106,6 +106,16 @@ class _AddFacultyScreenState extends State<AddFacultyScreen> {
   Future<void> _handleSave() async {
     if (!_formKey.currentState!.validate()) return;
 
+    if (_mosqueId == null || _mosqueId!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Cannot save: your account isn\'t linked to a madrassa yet. Ask an admin to assign you first.'),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });

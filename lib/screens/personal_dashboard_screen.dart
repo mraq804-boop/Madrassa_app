@@ -33,6 +33,20 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
     _loadData();
   }
 
+  /// Refuses to open any add-form if the current madrassa user isn't linked
+  /// to a mosque yet. Returns true when it's safe to proceed.
+  bool _requireMosque() {
+    final mosqueId = _currentUser?.mosqueId;
+    if (mosqueId != null && mosqueId.isNotEmpty) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+            'Your account isn\'t linked to a madrassa yet. Ask an admin to assign you first.'),
+      ),
+    );
+    return false;
+  }
+
   Future<void> _loadData() async {
     setState(() {
       _isLoading = true;
@@ -168,6 +182,7 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
                               }),
                               _buildActionCard('Add Student', Icons.person_add,
                                   () async {
+                                if (!_requireMosque()) return;
                                 final result = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -184,6 +199,7 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
                               _buildActionCard(
                                   'Add Faculty', Icons.person_add_alt,
                                   () async {
+                                if (!_requireMosque()) return;
                                 final result = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
