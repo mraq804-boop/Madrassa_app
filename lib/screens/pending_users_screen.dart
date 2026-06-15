@@ -29,6 +29,17 @@ class _PendingUsersScreenState extends State<PendingUsersScreen> {
     _load();
   }
 
+  /// Safe initial-letter generator. Returns '?' when the user has neither a
+  /// displayName nor an email, instead of crashing with
+  /// `Bad state: No element` from `.characters.first` on an empty iterable.
+  String _initialFor(UserModel u) {
+    final name = (u.displayName?.trim().isNotEmpty == true)
+        ? u.displayName!.trim()
+        : u.email.trim();
+    if (name.isEmpty) return '?';
+    return name.characters.first.toUpperCase();
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final users = await _auth.getAllUsers(roleFilter: UserRole.madrassa);
@@ -178,12 +189,21 @@ class _PendingUsersScreenState extends State<PendingUsersScreen> {
                               horizontal: 12, vertical: 6),
                           child: ListTile(
                             leading: CircleAvatar(
-                              child: Text((u.displayName ?? u.email)
-                                  .characters
-                                  .first
-                                  .toUpperCase()),
+                              backgroundColor:
+                                  AppColors.primaryGreen.withOpacity(0.12),
+                              child: Text(
+                                _initialFor(u),
+                                style: const TextStyle(
+                                  color: AppColors.primaryGreen,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                            title: Text(u.displayName ?? '(no name)'),
+                            title: Text(
+                              (u.displayName?.trim().isNotEmpty ?? false)
+                                  ? u.displayName!
+                                  : '(no name)',
+                            ),
                             subtitle: Text(
                               '${u.email}\nSigned up ${df.format(u.createdAt)}',
                             ),
@@ -197,12 +217,13 @@ class _PendingUsersScreenState extends State<PendingUsersScreen> {
                                       color: Colors.redAccent),
                                   onPressed: () => _deactivate(u),
                                 ),
-                                FilledButton.tonalIcon(
+                                FilledButton.icon(
                                   style: FilledButton.styleFrom(
-                                    foregroundColor: AppColors.primaryGreen,
+                                    backgroundColor: AppColors.primaryGreen,
+                                    foregroundColor: Colors.white,
                                   ),
-                                  icon: const Icon(Icons.link),
-                                  label: const Text('Assign'),
+                                  icon: const Icon(Icons.link, size: 18),
+                                  label: const Text('Assign Mosque'),
                                   onPressed: () => _assign(u),
                                 ),
                               ],
