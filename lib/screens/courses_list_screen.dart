@@ -138,9 +138,16 @@ class _CourseTile extends StatelessWidget {
               : '?'),
         ),
         title: Text(course.title),
-        subtitle: Text(
-          '${df.format(course.startDate)} – ${df.format(course.endDate)}\n'
-          '${status.name.toUpperCase()}',
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${df.format(course.startDate)} – ${df.format(course.endDate)}'),
+              const SizedBox(height: 6),
+              _CourseStatusPill(status: status),
+            ],
+          ),
         ),
         isThreeLine: true,
         trailing: Column(
@@ -149,6 +156,51 @@ class _CourseTile extends StatelessWidget {
             Text('$count', style: Theme.of(context).textTheme.titleLarge),
             Text(countLabel, style: Theme.of(context).textTheme.bodySmall),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CourseStatusPill extends StatelessWidget {
+  final CourseStatus status;
+  const _CourseStatusPill({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final Color bg;
+    final Color fg;
+    final String label;
+    switch (status) {
+      case CourseStatus.active:
+        bg = const Color(0xFFD7F0DC);
+        fg = const Color(0xFF1B6A33);
+        label = 'ACTIVE';
+        break;
+      case CourseStatus.upcoming:
+        bg = const Color(0xFFE3EBFF);
+        fg = const Color(0xFF1F4FB8);
+        label = 'UPCOMING';
+        break;
+      case CourseStatus.ended:
+        bg = const Color(0xFFF1E2E2);
+        fg = const Color(0xFF8A2B2B);
+        label = 'ENDED';
+        break;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: fg,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
         ),
       ),
     );

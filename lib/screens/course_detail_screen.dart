@@ -184,10 +184,20 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 children: [
                   Text(course.title,
                       style: Theme.of(context).textTheme.headlineSmall),
-                  const SizedBox(height: 4),
-                  Text(
-                      '${df.format(course.startDate)} – ${df.format(course.endDate)} · ${status.name.toUpperCase()}',
-                      style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _StatusPill(status: status),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '${df.format(course.startDate)} – ${df.format(course.endDate)}',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   Text(course.description),
                   const SizedBox(height: 16),
@@ -360,6 +370,51 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 onPressed: () => _deleteRegistration(r),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  final CourseStatus status;
+  const _StatusPill({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final Color bg;
+    final Color fg;
+    final String label;
+    switch (status) {
+      case CourseStatus.active:
+        bg = const Color(0xFFD7F0DC);
+        fg = const Color(0xFF1B6A33);
+        label = 'ACTIVE';
+        break;
+      case CourseStatus.upcoming:
+        bg = const Color(0xFFE3EBFF);
+        fg = const Color(0xFF1F4FB8);
+        label = 'UPCOMING';
+        break;
+      case CourseStatus.ended:
+        bg = const Color(0xFFF1E2E2);
+        fg = const Color(0xFF8A2B2B);
+        label = 'ENDED';
+        break;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: fg,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
         ),
       ),
     );
