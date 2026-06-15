@@ -48,32 +48,34 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
   }
 
   Future<void> _loadData() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
 
     try {
       final user = await _authService.getCurrentUserModel();
-      setState(() {
-        _currentUser = user;
-      });
+      if (!mounted) return;
 
+      int studentCount = 0;
+      int facultyCount = 0;
       if (user?.mosqueId != null) {
         final students =
             await _firebaseService.getStudents(mosqueId: user!.mosqueId);
         final faculty =
             await _firebaseService.getFaculty(mosqueId: user.mosqueId);
-        setState(() {
-          _studentCount = students.length;
-          _facultyCount = faculty.length;
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _isLoading = false;
-        });
+        studentCount = students.length;
+        facultyCount = faculty.length;
       }
-    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _currentUser = user;
+        _studentCount = studentCount;
+        _facultyCount = facultyCount;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
