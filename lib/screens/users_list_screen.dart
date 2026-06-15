@@ -27,6 +27,16 @@ class _UsersListScreenState extends State<UsersListScreen> {
     _loadUsers();
   }
 
+  /// Safe avatar initial — returns '?' when neither displayName nor email has
+  /// any usable character, instead of throwing RangeError on empty-string [0].
+  String _initialFor(UserModel u) {
+    final source = (u.displayName?.trim().isNotEmpty == true)
+        ? u.displayName!.trim()
+        : u.email.trim();
+    if (source.isEmpty) return '?';
+    return source.characters.first.toUpperCase();
+  }
+
   Future<void> _loadUsers() async {
     setState(() {
       _isLoading = true;
@@ -207,7 +217,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
                 backgroundImage: user.photoUrl != null ? NetworkImage(user.photoUrl!) : null,
                 child: user.photoUrl == null
                     ? Text(
-                        user.displayName?[0].toUpperCase() ?? user.email[0].toUpperCase(),
+                        _initialFor(user),
                         style: GoogleFonts.poppins(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
