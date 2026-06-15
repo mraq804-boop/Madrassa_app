@@ -289,40 +289,49 @@ class _MainDashboardState extends State<MainDashboard> {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          DrawerHeader(
+          Container(
             decoration: const BoxDecoration(
               color: AppColors.primaryGreen,
             ),
+            padding: EdgeInsets.only(
+              top: MediaQuery.of(context).padding.top + 16,
+              left: 16,
+              right: 16,
+              bottom: 16,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 CircleAvatar(
-                  radius: 30,
+                  radius: 28,
                   backgroundColor: Colors.white,
                   backgroundImage: _currentUser?.photoUrl != null
                       ? NetworkImage(_currentUser!.photoUrl!)
                       : null,
                   child: _currentUser?.photoUrl == null
-                      ? Icon(
+                      ? const Icon(
                           Icons.person,
-                          size: 40,
+                          size: 36,
                           color: AppColors.primaryGreen,
                         )
                       : null,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
                   _currentUser?.displayName ?? _currentUser?.email ?? 'User',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    fontSize: 18,
+                    fontSize: 17,
                     fontWeight: FontWeight.w600,
                     color: Colors.white,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 if (_currentUser != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(12),
@@ -330,20 +339,32 @@ class _MainDashboardState extends State<MainDashboard> {
                     child: Text(
                       _currentUser!.role.displayName,
                       style: GoogleFonts.poppins(
-                        fontSize: 12,
+                        fontSize: 11,
                         color: Colors.white,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
-                if (_currentUser?.mosqueName != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    _currentUser!.mosqueName!,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: Colors.white70,
-                    ),
+                if (_currentUser?.mosqueName != null &&
+                    _currentUser!.mosqueName!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.mosque,
+                          size: 14, color: Colors.white70),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          _currentUser!.mosqueName!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],
