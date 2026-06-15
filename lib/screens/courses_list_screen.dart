@@ -22,6 +22,7 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
   List<Course> _courses = const [];
   final Map<String, int> _countByCourse = {};
   bool _loading = true;
+  bool _unlinkedMadrassa = false;
 
   @override
   void initState() {
@@ -30,8 +31,27 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => _loading = true);
     final user = await _auth.getCurrentUserModel();
+
+    // Safety net: madrassa user without a linked mosque would otherwise see
+    // every course in the system (`getCourses(null)` returns all).
+    final bool blocked = user != null &&
+        user.isMadrassa &&
+        (user.mosqueId == null || user.mosqueId!.isEmpty);
+    if (blocked) {
+      if (!mounted) return;
+      setState(() {
+        _user = user;
+        _courses = const [];
+        _countByCourse.clear();
+        _unlinkedMadrassa = true;
+        _loading = false;
+      });
+      return;
+    }
+
     final mosqueId = (user?.isMadrassa ?? false) ? user!.mosqueId : null;
     final courses = await _service.getCourses(mosqueId: mosqueId);
 
@@ -50,6 +70,7 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
       _countByCourse
         ..clear()
         ..addAll(counts);
+      _unlinkedMadrassa = false;
       _loading = false;
     });
   }
@@ -63,7 +84,7 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
         foregroundColor: Colors.white,
         title: const Text('Short Courses'),
       ),
-      floatingActionButton: isAdmin
+      floatingActionButton: (isAdmin && !_unlinkedMadrassa)
           ? FloatingActionButton.extended(
               icon: const Icon(Icons.add),
               label: const Text('New Course'),
@@ -79,7 +100,32 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
           : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+          : _unlinkedMadrassa
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.link_off,
+                            size: 64, color: Colors.grey),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Your account isn\'t linked to a madrassa yet',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Ask an admin to assign your account to a madrassa. Courses assigned to other madrassas are hidden.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
               onRefresh: _load,
               child: _courses.isEmpty
                   ? ListView(children: const [

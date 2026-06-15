@@ -37,7 +37,32 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     setState(() => _loading = true);
     final user = await _auth.getCurrentUserModel();
     final isAdmin = user?.isAdmin ?? false;
+
+    // Safety net: madrassa user without a linked mosque would otherwise see
+    // every registration across all madrassas via the null filter.
+    final bool blocked = user != null &&
+        user.isMadrassa &&
+        (user.mosqueId == null || user.mosqueId!.isEmpty);
     final course = await _service.getCourseById(widget.courseId);
+
+    // Madrassa users can't open a course not assigned to their mosque.
+    final bool denied = !isAdmin &&
+        course != null &&
+        user?.mosqueId != null &&
+        !course.assignedMosqueIds.contains(user!.mosqueId);
+
+    if (blocked || denied) {
+      if (!mounted) return;
+      setState(() {
+        _user = user;
+        _course = course;
+        _regs = const [];
+        _mosques = const [];
+        _loading = false;
+      });
+      return;
+    }
+
     final regs = await _service.getRegistrations(
       courseId: widget.courseId,
       mosqueId: isAdmin ? null : user?.mosqueId,
