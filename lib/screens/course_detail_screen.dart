@@ -268,18 +268,134 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   Widget _registrantTile(CourseRegistration r) {
     final isAdmin = _user?.isAdmin ?? false;
     final ownsIt = r.mosqueId == _user?.mosqueId;
-    return ListTile(
-      title: Text(r.name + (r.isExistingStudent ? '' : ' (ad-hoc)')),
-      subtitle: Text([
-        if (r.fatherName != null) 'Father: ${r.fatherName}',
-        if (r.contactNumber != null) 'Contact: ${r.contactNumber}',
-      ].join(' · ')),
-      trailing: (isAdmin || ownsIt)
-          ? IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _deleteRegistration(r),
-            )
-          : null,
+    final canDelete = isAdmin || ownsIt;
+    final initial = r.name.trim().isEmpty
+        ? '?'
+        : r.name.trim().characters.first.toUpperCase();
+    final isStudent = r.isExistingStudent;
+    final tagColor =
+        isStudent ? AppColors.primaryGreen : Colors.orange.shade700;
+    final tagLabel = isStudent ? 'Student' : 'Ad-hoc';
+    final df = DateFormat.yMMMd();
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: tagColor.withOpacity(0.12),
+              child: Text(
+                initial,
+                style: TextStyle(
+                  color: tagColor,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          r.name.isEmpty ? '(no name)' : r.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: tagColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          tagLabel,
+                          style: TextStyle(
+                            color: tagColor,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (r.fatherName != null && r.fatherName!.isNotEmpty)
+                    _MetaRow(icon: Icons.person_outline, text: r.fatherName!),
+                  if (r.contactNumber != null && r.contactNumber!.isNotEmpty)
+                    _MetaRow(icon: Icons.phone_outlined, text: r.contactNumber!),
+                  if (r.registeredAt != null)
+                    _MetaRow(
+                      icon: Icons.event_outlined,
+                      text: 'Registered ${df.format(r.registeredAt!)}',
+                      muted: true,
+                    ),
+                ],
+              ),
+            ),
+            if (canDelete)
+              IconButton(
+                icon: Icon(Icons.delete_outline, color: Colors.red.shade400),
+                tooltip: 'Remove',
+                onPressed: () => _deleteRegistration(r),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetaRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final bool muted;
+  const _MetaRow({required this.icon, required this.text, this.muted = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = muted
+        ? Colors.grey.shade500
+        : Theme.of(context).colorScheme.onSurface.withOpacity(0.7);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
