@@ -10,6 +10,7 @@ import 'add_faculty_screen.dart';
 import 'student_registration_screen.dart';
 import 'courses_list_screen.dart';
 import '../widgets/assigned_courses_strip.dart';
+import '../widgets/quick_actions_fab.dart';
 
 class PersonalDashboardScreen extends StatefulWidget {
   const PersonalDashboardScreen({super.key});
@@ -87,6 +88,50 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_currentUser?.mosqueName ?? ''),
+      ),
+      floatingActionButton: QuickActionsFab(
+        actions: [
+          QuickAction(
+            icon: Icons.person,
+            label: 'Students',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => StudentsListScreen(
+                    mosqueId: _currentUser?.mosqueId,
+                  ),
+                ),
+              ).then((_) => _loadData());
+            },
+          ),
+          QuickAction(
+            icon: Icons.people,
+            label: 'Faculty',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FacultyListScreen(
+                    mosqueId: _currentUser?.mosqueId,
+                  ),
+                ),
+              ).then((_) => _loadData());
+            },
+          ),
+          QuickAction(
+            icon: Icons.school_outlined,
+            label: 'Short Courses',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const CoursesListScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
