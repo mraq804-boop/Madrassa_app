@@ -489,7 +489,7 @@ class _MainDashboardState extends State<MainDashboard> {
               },
             ),
           ],
-          if (_currentUser?.canManageUsers == true) ...[
+          if (_currentUser?.isAdmin == true) ...[
             const Divider(),
             ListTile(
               leading: const Icon(Icons.people, color: AppColors.primaryGreen),
