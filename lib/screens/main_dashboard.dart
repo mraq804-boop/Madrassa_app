@@ -507,13 +507,6 @@ class _MainDashboardState extends State<MainDashboard> {
           ],
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.settings, color: AppColors.textSecondary),
-            title: Text('Settings', style: GoogleFonts.poppins()),
-            onTap: () {
-              Navigator.pop(context);
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.logout, color: AppColors.errorColor),
             title: Text(
               'Logout',
