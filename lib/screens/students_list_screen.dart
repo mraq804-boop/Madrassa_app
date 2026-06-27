@@ -31,6 +31,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
   }
 
   Future<void> _loadStudents() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
@@ -40,11 +41,11 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
       // see every student in the system (`getStudents(null)` returns all).
       // Refuse to query and surface a clear empty state instead.
       final UserModel? user = await _authService.getCurrentUserModel();
+      if (!mounted) return;
       final bool blocked = user != null &&
           user.isMadrassa &&
           (widget.mosqueId == null || widget.mosqueId!.isEmpty);
       if (blocked) {
-        if (!mounted) return;
         setState(() {
           _students = [];
           _unlinkedMadrassa = true;
@@ -53,24 +54,25 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
         return;
       }
 
-      final students = await _firebaseService.getStudents(mosqueId: widget.mosqueId);
+      final students =
+          await _firebaseService.getStudents(mosqueId: widget.mosqueId);
+      if (!mounted) return;
       setState(() {
         _students = students;
         _unlinkedMadrassa = false;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading students: $e'),
-            backgroundColor: AppColors.errorColor,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error loading students: $e'),
+          backgroundColor: AppColors.errorColor,
+        ),
+      );
     }
   }
 
