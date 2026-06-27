@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
 import '../models/student.dart';
+import '../services/auth_service.dart';
 import '../services/firebase_service.dart';
 
 class StudentDetailScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class StudentDetailScreen extends StatefulWidget {
 
 class _StudentDetailScreenState extends State<StudentDetailScreen> {
   final FirebaseService _firebaseService = FirebaseService();
+  final AuthService _authService = AuthService();
   late Student student = widget.student;
   bool _marking = false;
 
@@ -45,7 +47,18 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     if (ok != true) return;
     setState(() => _marking = true);
     try {
-      await _firebaseService.markAttendance(student.id, newValue);
+      final user = await _authService.getCurrentUserModel();
+      final mosqueId = student.mosqueId ?? user?.mosqueId ?? '';
+      if (mosqueId.isEmpty) {
+        throw StateError('Student has no mosqueId; cannot record attendance.');
+      }
+      await _firebaseService.markStudentAttendanceForDate(
+        studentId: student.id,
+        mosqueId: mosqueId,
+        date: DateTime.now(),
+        isPresent: newValue,
+        markedBy: user?.id ?? '',
+      );
       if (!mounted) return;
       setState(() {
         student = Student(

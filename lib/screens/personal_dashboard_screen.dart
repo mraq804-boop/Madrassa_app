@@ -8,6 +8,7 @@ import '../models/user_model.dart';
 import 'faculty_list_screen.dart';
 import 'students_list_screen.dart';
 import 'courses_list_screen.dart';
+import 'daily_attendance_screen.dart';
 import '../widgets/assigned_courses_strip.dart';
 import '../widgets/quick_actions_fab.dart';
 
@@ -56,7 +57,13 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
             await _firebaseService.getFaculty(mosqueId: user.mosqueId);
         studentCount = students.length;
         facultyCount = faculty.length;
-        presentCount = students.where((s) => s.isPresent).length;
+        // Today's attendance: count records with isPresent == true.
+        final todaysRecords = await _firebaseService.getAttendanceForDate(
+          mosqueId: user.mosqueId!,
+          date: DateTime.now(),
+        );
+        presentCount =
+            todaysRecords.where((r) => r.isPresent).length;
         final sorted = [...students]
           ..sort((a, b) => b.admissionDate.compareTo(a.admissionDate));
         recentStudents = sorted.take(3).toList();
@@ -124,6 +131,20 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
                   builder: (_) => const CoursesListScreen(),
                 ),
               );
+            },
+          ),
+          QuickAction(
+            icon: Icons.event_available,
+            label: 'Attendance',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DailyAttendanceScreen(
+                    mosqueId: _currentUser?.mosqueId,
+                  ),
+                ),
+              ).then((_) => _loadData());
             },
           ),
         ],

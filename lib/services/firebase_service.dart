@@ -6,6 +6,7 @@ import '../models/student.dart';
 import '../models/department.dart';
 import '../models/course.dart';
 import '../models/course_registration.dart';
+import '../models/attendance_record.dart';
 
 class FirebaseService {
   final FirebaseFirestore _firestore;
@@ -279,6 +280,111 @@ class FirebaseService {
     } catch (e) {
       print('Error marking attendance: $e');
       rethrow;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Daily Attendance Operations (per-day records in `attendance_records`)
+  // -------------------------------------------------------------------------
+
+  /// Upsert one student's attendance for [date]. Composite doc id keyed by
+  /// student + date means a second call for the same day overwrites the first.
+  Future<void> markStudentAttendanceForDate({
+    required String studentId,
+    required String mosqueId,
+    required DateTime date,
+    required bool isPresent,
+    required String markedBy,
+  }) async {
+    final id = AttendanceRecord.idFor(studentId, date);
+    final record = AttendanceRecord(
+      id: id,
+      studentId: studentId,
+      mosqueId: mosqueId,
+      date: date,
+      isPresent: isPresent,
+      markedBy: markedBy,
+    );
+    await _firestore
+        .collection('attendance_records')
+        .doc(id)
+        .set(record.toMap());
+    // Keep the cached "today" flag on the student doc in sync for the
+    // dashboard's current-day reads.
+    final today = DateTime.now();
+    final sameDay = date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day;
+    if (sameDay) {
+      await _firestore.collection('students').doc(studentId).update({
+        'isPresent': isPresent,
+        'lastAttendanceDate': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  /// All attendance records for a given mosque on a given date.
+  Future<List<AttendanceRecord>> getAttendanceForDate({
+    required String mosqueId,
+    required DateTime date,
+  }) async {
+    try {
+      final snap = await _firestore
+          .collection('attendance_records')
+          .where('mosqueId', isEqualTo: mosqueId)
+          .where('dateKey', isEqualTo: AttendanceRecord.dateKey(date))
+          .get();
+      return snap.docs
+          .map((d) => AttendanceRecord.fromMap(d.id, d.data()))
+          .toList();
+    } catch (e) {
+      print('Error getting attendance for date: $e');
+      return [];
+    }
+  }
+
+  /// Bulk mark — used by the daily attendance screen on save.
+  Future<void> markBulkAttendanceForDate({
+    required String mosqueId,
+    required DateTime date,
+    required Map<String, bool> studentToPresent,
+    required String markedBy,
+  }) async {
+    if (studentToPresent.isEmpty) return;
+    final batch = _firestore.batch();
+    studentToPresent.forEach((studentId, isPresent) {
+      final id = AttendanceRecord.idFor(studentId, date);
+      final ref = _firestore.collection('attendance_records').doc(id);
+      batch.set(
+        ref,
+        AttendanceRecord(
+          id: id,
+          studentId: studentId,
+          mosqueId: mosqueId,
+          date: date,
+          isPresent: isPresent,
+          markedBy: markedBy,
+        ).toMap(),
+      );
+    });
+    await batch.commit();
+    // Update the cached today flag on every student doc if marking today.
+    final today = DateTime.now();
+    final sameDay = date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day;
+    if (sameDay) {
+      final cacheBatch = _firestore.batch();
+      studentToPresent.forEach((studentId, isPresent) {
+        cacheBatch.update(
+          _firestore.collection('students').doc(studentId),
+          {
+            'isPresent': isPresent,
+            'lastAttendanceDate': FieldValue.serverTimestamp(),
+          },
+        );
+      });
+      await cacheBatch.commit();
     }
   }
 
