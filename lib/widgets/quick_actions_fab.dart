@@ -70,35 +70,51 @@ class _QuickActionsFabState extends State<QuickActionsFab>
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.bottomRight,
-      clipBehavior: Clip.none,
-      children: [
-        // Sub-action buttons fan out upward.
-        for (int i = 0; i < widget.actions.length; i++)
-          _SubAction(
-            controller: _controller,
-            index: i,
-            total: widget.actions.length,
-            action: widget.actions[i],
-            color: widget.color,
+    // The Stack must be large enough to receive taps for the sub-action
+    // buttons that fan out above the main FAB. Without this explicit size,
+    // the Scaffold's `floatingActionButton` slot only sizes to the main FAB
+    // (56dp), and any sub-action rendered above it is visible but
+    // outside the Stack's hit-test region — clicks pass through to the
+    // body below.
+    const fabSize = 56.0;
+    const subSize = 40.0; // FAB.small diameter
+    final firstOffset = 70.0;
+    final perItem = 60.0;
+    final totalHeight = fabSize +
+        (widget.actions.isEmpty
+            ? 0
+            : firstOffset + (widget.actions.length - 1) * perItem + subSize);
+    return SizedBox(
+      width: 220,
+      height: totalHeight,
+      child: Stack(
+        alignment: Alignment.bottomRight,
+        clipBehavior: Clip.none,
+        children: [
+          for (int i = 0; i < widget.actions.length; i++)
+            _SubAction(
+              controller: _controller,
+              index: i,
+              total: widget.actions.length,
+              action: widget.actions[i],
+              color: widget.color,
+              foregroundColor: widget.foregroundColor,
+              onTap: () => _run(widget.actions[i].onTap),
+            ),
+          FloatingActionButton(
+            backgroundColor: widget.color,
             foregroundColor: widget.foregroundColor,
-            onTap: () => _run(widget.actions[i].onTap),
-          ),
-        // Main toggle button.
-        FloatingActionButton(
-          backgroundColor: widget.color,
-          foregroundColor: widget.foregroundColor,
-          onPressed: _toggle,
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (_, __) => Transform.rotate(
-              angle: _controller.value * 0.785, // ~45deg
-              child: Icon(_open ? widget.closeIcon : widget.openIcon),
+            onPressed: _toggle,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (_, __) => Transform.rotate(
+                angle: _controller.value * 0.785,
+                child: Icon(_open ? widget.closeIcon : widget.openIcon),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
