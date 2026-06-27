@@ -13,7 +13,10 @@ import '../widgets/assigned_courses_strip.dart';
 import '../widgets/quick_actions_fab.dart';
 
 class PersonalDashboardScreen extends StatefulWidget {
-  const PersonalDashboardScreen({super.key});
+  /// When true, the screen renders without its own AppBar so it can be
+  /// embedded inside another Scaffold (e.g. MainDashboard's tab content).
+  final bool embedded;
+  const PersonalDashboardScreen({super.key, this.embedded = false});
 
   @override
   State<PersonalDashboardScreen> createState() =>
@@ -88,9 +91,11 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_currentUser?.mosqueName ?? ''),
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: Text(_currentUser?.mosqueName ?? ''),
+            ),
       floatingActionButton: QuickActionsFab(
         actions: [
           QuickAction(

@@ -27,7 +27,7 @@ class _MainDashboardState extends State<MainDashboard> {
   bool _isLoadingUser = true;
 
   List<Widget> get _adminScreens => [
-    const HomePage(),
+    const CentralDashboardScreen(embedded: true),
     const MosquesListScreen(),
     const DepartmentsScreen(),
     const FacultyListScreen(),
@@ -35,8 +35,7 @@ class _MainDashboardState extends State<MainDashboard> {
   ];
 
   List<Widget> get _madrassaScreens => [
-    const HomePage(),
-    const PersonalDashboardScreen(),
+    const PersonalDashboardScreen(embedded: true),
     FacultyListScreen(mosqueId: _currentUser?.mosqueId),
     StudentsListScreen(mosqueId: _currentUser?.mosqueId),
   ];
@@ -101,7 +100,7 @@ class _MainDashboardState extends State<MainDashboard> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_selectedIndex == 0 ? 'شعبہ تعلیم' : _getAppBarTitle()),
+        title: Text(_getAppBarTitle()),
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
@@ -193,8 +192,8 @@ class _MainDashboardState extends State<MainDashboard> {
               ),
               items: const [
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.home),
-                  label: 'Home',
+                  icon: Icon(Icons.dashboard),
+                  label: 'Dashboard',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(Icons.mosque),
@@ -234,10 +233,6 @@ class _MainDashboardState extends State<MainDashboard> {
               ),
               items: const [
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.home),
-                  label: 'Home',
-                ),
-                BottomNavigationBarItem(
                   icon: Icon(Icons.dashboard),
                   label: 'Dashboard',
                 ),
@@ -257,6 +252,8 @@ class _MainDashboardState extends State<MainDashboard> {
   String _getAppBarTitle() {
     if (_currentUser?.isAdmin == true) {
       switch (_selectedIndex) {
+        case 0:
+          return 'Central Dashboard';
         case 1:
           return 'Mosques';
         case 2:
@@ -271,12 +268,10 @@ class _MainDashboardState extends State<MainDashboard> {
     } else {
       switch (_selectedIndex) {
         case 0:
-          return 'Madrassa App';
+          return _currentUser?.mosqueName ?? 'Dashboard';
         case 1:
-          return 'Personal Dashboard';
-        case 2:
           return 'Faculty';
-        case 3:
+        case 2:
           return 'Students';
         default:
           return 'Madrassa App';
@@ -370,6 +365,30 @@ class _MainDashboardState extends State<MainDashboard> {
               ],
             ),
           ),
+          ListTile(
+            leading: const Icon(Icons.info_outline,
+                color: AppColors.primaryGreen),
+            title: Text(
+              'About',
+              style: GoogleFonts.poppins(),
+            ),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => Scaffold(
+                    appBar: AppBar(
+                      backgroundColor: AppColors.primaryGreen,
+                      foregroundColor: Colors.white,
+                      title: const Text('About'),
+                    ),
+                    body: const HomePage(),
+                  ),
+                ),
+              );
+            },
+          ),
           if (_currentUser?.isAdmin == true) ...[
             ListTile(
               leading: const Icon(Icons.admin_panel_settings, color: AppColors.primaryGreen),
@@ -393,28 +412,15 @@ class _MainDashboardState extends State<MainDashboard> {
             ),
           ] else ...[
             ListTile(
-              leading: const Icon(Icons.home, color: AppColors.primaryGreen),
+              leading: const Icon(Icons.dashboard, color: AppColors.primaryGreen),
               title: Text(
-                'Home',
+                'Dashboard',
                 style: GoogleFonts.poppins(),
               ),
               onTap: () {
                 Navigator.pop(context);
                 setState(() {
                   _selectedIndex = 0;
-                });
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.dashboard, color: AppColors.primaryGreen),
-              title: Text(
-                'Personal Dashboard',
-                style: GoogleFonts.poppins(),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                setState(() {
-                  _selectedIndex = 1;
                 });
               },
             ),
@@ -468,7 +474,7 @@ class _MainDashboardState extends State<MainDashboard> {
               onTap: () {
                 Navigator.pop(context);
                 setState(() {
-                  _selectedIndex = 2;
+                  _selectedIndex = 1;
                 });
               },
             ),
@@ -478,7 +484,7 @@ class _MainDashboardState extends State<MainDashboard> {
               onTap: () {
                 Navigator.pop(context);
                 setState(() {
-                  _selectedIndex = 3;
+                  _selectedIndex = 2;
                 });
               },
             ),

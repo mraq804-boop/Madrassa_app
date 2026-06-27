@@ -6,12 +6,17 @@ import 'courses_list_screen.dart';
 import 'pending_users_screen.dart';
 
 class CentralDashboardScreen extends StatelessWidget {
-  const CentralDashboardScreen({super.key});
+  /// When true, renders without its own AppBar so it can be embedded inside
+  /// another Scaffold (e.g. MainDashboard's tab content).
+  final bool embedded;
+  const CentralDashboardScreen({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: embedded
+          ? null
+          : AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
