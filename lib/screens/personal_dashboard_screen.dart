@@ -30,6 +30,8 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
   int _studentCount = 0;
   int _facultyCount = 0;
   int _presentCount = 0;
+  int _absentCount = 0;
+  int _unmarkedCount = 0;
   List<Student> _recentStudents = const [];
   bool _isLoading = true;
 
@@ -52,6 +54,8 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
       int studentCount = 0;
       int facultyCount = 0;
       int presentCount = 0;
+      int absentCount = 0;
+      int unmarkedCount = 0;
       List<Student> recentStudents = const [];
       if (user?.mosqueId != null) {
         final students =
@@ -60,13 +64,16 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
             await _firebaseService.getFaculty(mosqueId: user.mosqueId);
         studentCount = students.length;
         facultyCount = faculty.length;
-        // Today's attendance: count records with isPresent == true.
+        // Today's attendance — three distinct buckets so the dashboard never
+        // conflates "no record yet" with "explicitly marked absent".
         final todaysRecords = await _firebaseService.getAttendanceForDate(
           mosqueId: user.mosqueId!,
           date: DateTime.now(),
         );
-        presentCount =
-            todaysRecords.where((r) => r.isPresent).length;
+        presentCount = todaysRecords.where((r) => r.isPresent).length;
+        absentCount = todaysRecords.where((r) => !r.isPresent).length;
+        unmarkedCount =
+            (studentCount - todaysRecords.length).clamp(0, studentCount);
         final sorted = [...students]
           ..sort((a, b) => b.admissionDate.compareTo(a.admissionDate));
         recentStudents = sorted.take(3).toList();
@@ -77,6 +84,8 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
         _studentCount = studentCount;
         _facultyCount = facultyCount;
         _presentCount = presentCount;
+        _absentCount = absentCount;
+        _unmarkedCount = unmarkedCount;
         _recentStudents = recentStudents;
         _isLoading = false;
       });
@@ -297,7 +306,9 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
   Widget _buildAttendanceCard(BuildContext context) {
     final total = _studentCount;
     final present = _presentCount;
-    final absent = (total - present).clamp(0, total);
+    final absent = _absentCount;
+    final unmarked = _unmarkedCount;
+    // Percentage of the day's roster that has been marked Present.
     final ratio = total == 0 ? 0.0 : present / total;
     final percent = (ratio * 100).round();
     return Container(
@@ -352,13 +363,16 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
             children: [
               _attendancePillLegend(
                   AppColors.primaryGreen, 'Present', present),
-              const SizedBox(width: 12),
               _attendancePillLegend(
                   AppColors.errorColor, 'Absent', absent),
+              _attendancePillLegend(
+                  AppColors.textSecondary, 'Unmarked', unmarked),
             ],
           ),
         ],
