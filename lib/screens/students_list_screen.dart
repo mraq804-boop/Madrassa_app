@@ -39,12 +39,22 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
     try {
       // Safety net: a madrassa user without a linked mosqueId would otherwise
       // see every student in the system (`getStudents(null)` returns all).
-      // Refuse to query and surface a clear empty state instead.
+      // Always fetch the fresh user doc here so that "admin just assigned a
+      // mosque" reflects immediately on the next load instead of waiting for
+      // the parent dashboard to refresh its cached `_currentUser`.
       final UserModel? user = await _authService.getCurrentUserModel();
       if (!mounted) return;
+
+      // Prefer the live `user.mosqueId` over the (possibly stale) widget
+      // value when the caller is a madrassa user. Admin passes null on
+      // purpose and should be allowed to see everything.
+      final String? effectiveMosqueId = (user?.isMadrassa ?? false)
+          ? (user!.mosqueId?.isNotEmpty ?? false ? user.mosqueId : null)
+          : widget.mosqueId;
+
       final bool blocked = user != null &&
           user.isMadrassa &&
-          (widget.mosqueId == null || widget.mosqueId!.isEmpty);
+          (effectiveMosqueId == null || effectiveMosqueId.isEmpty);
       if (blocked) {
         setState(() {
           _students = [];
@@ -55,7 +65,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
       }
 
       final students =
-          await _firebaseService.getStudents(mosqueId: widget.mosqueId);
+          await _firebaseService.getStudents(mosqueId: effectiveMosqueId);
       if (!mounted) return;
       setState(() {
         _students = students;

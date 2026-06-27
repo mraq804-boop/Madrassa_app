@@ -48,11 +48,16 @@ class _FacultyListScreenState extends State<FacultyListScreen>
     try {
       // Safety net: a madrassa user without a linked mosqueId would otherwise
       // see every faculty in the system (`getFaculty(null)` returns all).
+      // Use the live user.mosqueId so an admin-just-assigned mosque reflects
+      // immediately without needing the parent dashboard to refresh.
       final UserModel? user = await _authService.getCurrentUserModel();
       if (!mounted) return;
+      final String? effectiveMosqueId = (user?.isMadrassa ?? false)
+          ? (user!.mosqueId?.isNotEmpty ?? false ? user.mosqueId : null)
+          : widget.mosqueId;
       final bool blocked = user != null &&
           user.isMadrassa &&
-          (widget.mosqueId == null || widget.mosqueId!.isEmpty);
+          (effectiveMosqueId == null || effectiveMosqueId.isEmpty);
       if (blocked) {
         setState(() {
           _faculty = [];
@@ -63,7 +68,7 @@ class _FacultyListScreenState extends State<FacultyListScreen>
       }
 
       final faculty =
-          await _firebaseService.getFaculty(mosqueId: widget.mosqueId);
+          await _firebaseService.getFaculty(mosqueId: effectiveMosqueId);
       if (!mounted) return;
       setState(() {
         _faculty = faculty;
