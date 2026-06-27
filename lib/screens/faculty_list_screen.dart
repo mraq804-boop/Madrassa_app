@@ -40,6 +40,7 @@ class _FacultyListScreenState extends State<FacultyListScreen>
   }
 
   Future<void> _loadFaculty() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
@@ -48,11 +49,11 @@ class _FacultyListScreenState extends State<FacultyListScreen>
       // Safety net: a madrassa user without a linked mosqueId would otherwise
       // see every faculty in the system (`getFaculty(null)` returns all).
       final UserModel? user = await _authService.getCurrentUserModel();
+      if (!mounted) return;
       final bool blocked = user != null &&
           user.isMadrassa &&
           (widget.mosqueId == null || widget.mosqueId!.isEmpty);
       if (blocked) {
-        if (!mounted) return;
         setState(() {
           _faculty = [];
           _unlinkedMadrassa = true;
@@ -61,24 +62,25 @@ class _FacultyListScreenState extends State<FacultyListScreen>
         return;
       }
 
-      final faculty = await _firebaseService.getFaculty(mosqueId: widget.mosqueId);
+      final faculty =
+          await _firebaseService.getFaculty(mosqueId: widget.mosqueId);
+      if (!mounted) return;
       setState(() {
         _faculty = faculty;
         _unlinkedMadrassa = false;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading faculty: $e'),
-            backgroundColor: AppColors.errorColor,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error loading faculty: $e'),
+          backgroundColor: AppColors.errorColor,
+        ),
+      );
     }
   }
 

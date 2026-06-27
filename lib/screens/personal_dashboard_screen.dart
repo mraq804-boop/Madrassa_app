@@ -3,11 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
 import '../services/firebase_service.dart';
 import '../services/auth_service.dart';
+import '../models/student.dart';
 import '../models/user_model.dart';
 import 'faculty_list_screen.dart';
 import 'students_list_screen.dart';
-import 'add_faculty_screen.dart';
-import 'student_registration_screen.dart';
 import 'courses_list_screen.dart';
 import '../widgets/assigned_courses_strip.dart';
 import '../widgets/quick_actions_fab.dart';
@@ -26,26 +25,14 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
   UserModel? _currentUser;
   int _studentCount = 0;
   int _facultyCount = 0;
+  int _presentCount = 0;
+  List<Student> _recentStudents = const [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _loadData();
-  }
-
-  /// Refuses to open any add-form if the current madrassa user isn't linked
-  /// to a mosque yet. Returns true when it's safe to proceed.
-  bool _requireMosque() {
-    final mosqueId = _currentUser?.mosqueId;
-    if (mosqueId != null && mosqueId.isNotEmpty) return true;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-            'Your account isn\'t linked to a madrassa yet. Ask an admin to assign you first.'),
-      ),
-    );
-    return false;
   }
 
   Future<void> _loadData() async {
@@ -60,6 +47,8 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
 
       int studentCount = 0;
       int facultyCount = 0;
+      int presentCount = 0;
+      List<Student> recentStudents = const [];
       if (user?.mosqueId != null) {
         final students =
             await _firebaseService.getStudents(mosqueId: user!.mosqueId);
@@ -67,12 +56,18 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
             await _firebaseService.getFaculty(mosqueId: user.mosqueId);
         studentCount = students.length;
         facultyCount = faculty.length;
+        presentCount = students.where((s) => s.isPresent).length;
+        final sorted = [...students]
+          ..sort((a, b) => b.admissionDate.compareTo(a.admissionDate));
+        recentStudents = sorted.take(3).toList();
       }
       if (!mounted) return;
       setState(() {
         _currentUser = user;
         _studentCount = studentCount;
         _facultyCount = facultyCount;
+        _presentCount = presentCount;
+        _recentStudents = recentStudents;
         _isLoading = false;
       });
     } catch (_) {
@@ -184,96 +179,9 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
                         ],
                       ),
                     ),
-                    // Quick Actions
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Quick Actions',
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          GridView.count(
-                            crossAxisCount: 2,
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: 1.2,
-                            children: [
-                              _buildActionCard('Students', Icons.person, () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => StudentsListScreen(
-                                      mosqueId: _currentUser?.mosqueId,
-                                    ),
-                                  ),
-                                );
-                              }),
-                              _buildActionCard('Faculty', Icons.people, () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => FacultyListScreen(
-                                      mosqueId: _currentUser?.mosqueId,
-                                    ),
-                                  ),
-                                );
-                              }),
-                              _buildActionCard('Add Student', Icons.person_add,
-                                  () async {
-                                if (!_requireMosque()) return;
-                                final result = await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        StudentRegistrationScreen(
-                                      mosqueId: _currentUser?.mosqueId,
-                                    ),
-                                  ),
-                                );
-                                if (result == true) {
-                                  _loadData();
-                                }
-                              }),
-                              _buildActionCard(
-                                  'Add Faculty', Icons.person_add_alt,
-                                  () async {
-                                if (!_requireMosque()) return;
-                                final result = await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => AddFacultyScreen(
-                                      mosqueId: _currentUser?.mosqueId,
-                                    ),
-                                  ),
-                                );
-                                if (result == true) {
-                                  _loadData();
-                                }
-                              }),
-                              _buildActionCard(
-                                  'Short Courses', Icons.school_outlined, () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const CoursesListScreen(),
-                                  ),
-                                );
-                              }),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                    _buildAttendanceCard(context),
+                    _buildRecentAdmissionsCard(context),
+                    const SizedBox(height: 96), // breathing room above FAB
                   ],
                 ),
               ),
@@ -360,30 +268,189 @@ class _PersonalDashboardScreenState extends State<PersonalDashboardScreen> {
     );
   }
 
-  Widget _buildActionCard(String title, IconData icon, VoidCallback onTap) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+  Widget _buildAttendanceCard(BuildContext context) {
+    final total = _studentCount;
+    final present = _presentCount;
+    final absent = (total - present).clamp(0, total);
+    final ratio = total == 0 ? 0.0 : present / total;
+    final percent = (ratio * 100).round();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Icon(icon, size: 32, color: AppColors.primaryGreen),
-              const SizedBox(height: 8),
+              const Icon(Icons.event_available, color: AppColors.primaryGreen),
+              const SizedBox(width: 8),
               Text(
-                title,
+                'Attendance Today',
                 style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                total == 0 ? '–' : '$percent%',
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primaryGreen,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 10,
+              backgroundColor: AppColors.errorColor.withOpacity(0.18),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.primaryGreen),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _attendancePillLegend(
+                  AppColors.primaryGreen, 'Present', present),
+              const SizedBox(width: 12),
+              _attendancePillLegend(
+                  AppColors.errorColor, 'Absent', absent),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _attendancePillLegend(Color color, String label, int count) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          '$label  $count',
+          style: GoogleFonts.poppins(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRecentAdmissionsCard(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.history, color: AppColors.primaryGreen),
+              const SizedBox(width: 8),
+              Text(
+                'Recent Admissions',
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 8),
+          if (_recentStudents.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'No students admitted yet.',
+                style: GoogleFonts.poppins(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          else
+            ..._recentStudents.map((s) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor:
+                        AppColors.primaryGreen.withOpacity(0.12),
+                    child: Text(
+                      _initialFor(s.name),
+                      style: const TextStyle(
+                        color: AppColors.primaryGreen,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    s.name.isEmpty ? '(unnamed)' : s.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    [
+                      if (s.department.isNotEmpty) s.department,
+                      'Admitted ${_shortDate(s.admissionDate)}',
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                )),
+        ],
       ),
     );
+  }
+
+  String _initialFor(String s) {
+    final trimmed = s.trim();
+    if (trimmed.isEmpty) return '?';
+    return trimmed.characters.first.toUpperCase();
+  }
+
+  String _shortDate(DateTime d) {
+    final months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${months[d.month - 1]} ${d.day}, ${d.year}';
   }
 }
